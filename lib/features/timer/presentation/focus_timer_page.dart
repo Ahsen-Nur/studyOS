@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:study_os/core/time/duration_formatter.dart';
@@ -33,31 +35,36 @@ class _FocusTimerPageState extends ConsumerState<FocusTimerPage> {
     final categories = ref.watch(categoriesProvider).value ?? <StudyCategory>[];
 
     return SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: timer.isActive
-                ? _ActiveTimerPanel(timer: timer)
-                : _IdleTimerPanel(
-                    categories: categories,
-                    selectedCategoryId: _selectedCategoryId,
-                    selectedTarget: _selectedTarget,
-                    titleController: _titleController,
-                    customMinutesController: _customMinutesController,
-                    onCategoryChanged: (value) {
-                      setState(() => _selectedCategoryId = value);
-                    },
-                    onTargetChanged: (value) {
-                      setState(() => _selectedTarget = value);
-                    },
-                    onCreateCategory: _createCategory,
-                    onDeleteCategory: _deleteSelectedCategory,
-                    onStart: _start,
-                  ),
+      child: Stack(
+        children: <Widget>[
+          const _ClockFocusBackdrop(),
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: timer.isActive
+                    ? _ActiveTimerPanel(timer: timer)
+                    : _IdleTimerPanel(
+                        categories: categories,
+                        selectedCategoryId: _selectedCategoryId,
+                        selectedTarget: _selectedTarget,
+                        titleController: _titleController,
+                        customMinutesController: _customMinutesController,
+                        onCategoryChanged: (value) {
+                          setState(() => _selectedCategoryId = value);
+                        },
+                        onTargetChanged: (value) {
+                          setState(() => _selectedTarget = value);
+                        },
+                        onCreateCategory: _createCategory,
+                        onDeleteCategory: _deleteSelectedCategory,
+                        onStart: _start,
+                      ),
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -66,7 +73,9 @@ class _FocusTimerPageState extends ConsumerState<FocusTimerPage> {
     final customTarget = _selectedTarget == _customTargetMarker
         ? _readCustomDuration()
         : _selectedTarget;
-    await ref.read(focusTimerProvider.notifier).start(
+    await ref
+        .read(focusTimerProvider.notifier)
+        .start(
           categoryId: _selectedCategoryId,
           targetDuration: customTarget,
           title: _titleController.text,
@@ -86,14 +95,16 @@ class _FocusTimerPageState extends ConsumerState<FocusTimerPage> {
     );
     if (name == null || name.trim().isEmpty || !mounted) return;
     try {
-      final category = await ref.read(studyRepositoryProvider).createCategory(
-            name.trim(),
-          );
+      final category = await ref
+          .read(studyRepositoryProvider)
+          .createCategory(name.trim());
       setState(() => _selectedCategoryId = category.id);
     } on Object {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kategori eklenemedi. Adı benzersiz olmalı.')),
+        const SnackBar(
+          content: Text('Kategori eklenemedi. Adı benzersiz olmalı.'),
+        ),
       );
     }
   }
@@ -127,6 +138,173 @@ class _FocusTimerPageState extends ConsumerState<FocusTimerPage> {
 }
 
 const _customTargetMarker = Duration(microseconds: 1);
+
+class _ClockFocusBackdrop extends StatelessWidget {
+  const _ClockFocusBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Positioned.fill(
+      child: IgnorePointer(child: CustomPaint(painter: _ClockFocusPainter())),
+    );
+  }
+}
+
+class _ClockFocusPainter extends CustomPainter {
+  const _ClockFocusPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final background = Paint()
+      ..shader = const LinearGradient(
+        colors: <Color>[Color(0xFFFFFBF5), Color(0xFFEAF7FF)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, background);
+
+    final cloudPaint = Paint()
+      ..color = const Color(0xFFBDE0FE).withValues(alpha: 0.34);
+    _drawCloud(
+      canvas,
+      Offset(size.width * 0.20, size.height * 0.20),
+      52,
+      cloudPaint,
+    );
+    _drawCloud(
+      canvas,
+      Offset(size.width * 0.72, size.height * 0.18),
+      68,
+      cloudPaint,
+    );
+
+    final arcPaint = Paint()
+      ..color = const Color(0xFF0B4F71).withValues(alpha: 0.16)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 3; i += 1) {
+      final rect = Rect.fromCircle(
+        center: Offset(size.width * (0.24 + i * 0.17), size.height * 0.70),
+        radius: 72 + i * 12,
+      );
+      canvas.drawArc(rect, math.pi * 1.08, math.pi * 0.72, false, arcPaint);
+    }
+
+    _drawMiniClock(
+      canvas,
+      Offset(size.width * 0.16, size.height * 0.75),
+      54,
+      const Color(0xFFBDE0FE),
+      0.30,
+    );
+    _drawMiniClock(
+      canvas,
+      Offset(size.width * 0.36, size.height * 0.72),
+      68,
+      const Color(0xFFEDE3FF),
+      0.55,
+    );
+    _drawMiniClock(
+      canvas,
+      Offset(size.width * 0.78, size.height * 0.74),
+      58,
+      const Color(0xFFFFD166),
+      0.72,
+    );
+
+    final sparkle = Paint()
+      ..color = const Color(0xFF7C3AED).withValues(alpha: 0.28);
+    for (final offset in <Offset>[
+      Offset(size.width * 0.12, size.height * 0.28),
+      Offset(size.width * 0.84, size.height * 0.34),
+      Offset(size.width * 0.62, size.height * 0.12),
+    ]) {
+      canvas.drawCircle(offset, 5, sparkle);
+      canvas.drawCircle(offset.translate(12, -10), 3, sparkle);
+    }
+  }
+
+  void _drawCloud(Canvas canvas, Offset center, double radius, Paint paint) {
+    canvas.drawCircle(
+      center.translate(-radius * 0.46, 0),
+      radius * 0.45,
+      paint,
+    );
+    canvas.drawCircle(
+      center.translate(-radius * 0.10, -radius * 0.14),
+      radius * 0.58,
+      paint,
+    );
+    canvas.drawCircle(center.translate(radius * 0.34, 0), radius * 0.40, paint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: center.translate(0, radius * 0.18),
+          width: radius * 1.55,
+          height: radius * 0.46,
+        ),
+        Radius.circular(radius),
+      ),
+      paint,
+    );
+  }
+
+  void _drawMiniClock(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    Color faceColor,
+    double handTurn,
+  ) {
+    final outline = Paint()
+      ..color = const Color(0xFF0B4F71).withValues(alpha: 0.82)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = radius * 0.10;
+    final face = Paint()..color = faceColor.withValues(alpha: 0.58);
+    canvas.drawCircle(center, radius, face);
+    canvas.drawCircle(center, radius, outline);
+
+    final tickPaint = Paint()
+      ..color = const Color(0xFF0B4F71).withValues(alpha: 0.72)
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 12; i += 1) {
+      final angle = -math.pi / 2 + i * math.pi / 6;
+      final start =
+          center + Offset(math.cos(angle), math.sin(angle)) * radius * 0.72;
+      final end =
+          center + Offset(math.cos(angle), math.sin(angle)) * radius * 0.84;
+      canvas.drawLine(start, end, tickPaint);
+    }
+
+    final handPaint = Paint()
+      ..color = const Color(0xFF0B4F71)
+      ..strokeWidth = radius * 0.08
+      ..strokeCap = StrokeCap.round;
+    final minuteAngle = -math.pi / 2 + handTurn * math.pi * 2;
+    final hourAngle = -math.pi / 2 + (handTurn + 0.18) * math.pi * 2;
+    canvas.drawLine(
+      center,
+      center +
+          Offset(math.cos(minuteAngle), math.sin(minuteAngle)) * radius * 0.62,
+      handPaint,
+    );
+    canvas.drawLine(
+      center,
+      center + Offset(math.cos(hourAngle), math.sin(hourAngle)) * radius * 0.42,
+      handPaint,
+    );
+    canvas.drawCircle(
+      center,
+      radius * 0.10,
+      Paint()..color = const Color(0xFF7C3AED),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
 
 class _IdleTimerPanel extends StatelessWidget {
   const _IdleTimerPanel({
@@ -304,10 +482,7 @@ class _TargetPicker extends StatelessWidget {
           SegmentedButton<Duration?>(
             showSelectedIcon: false,
             segments: const <ButtonSegment<Duration?>>[
-              ButtonSegment<Duration?>(
-                value: null,
-                label: Text('Kronometre'),
-              ),
+              ButtonSegment<Duration?>(value: null, label: Text('Kronometre')),
               ButtonSegment<Duration?>(
                 value: Duration(minutes: 25),
                 label: Text('25 dk'),
@@ -356,6 +531,11 @@ class _ActiveTimerPanel extends ConsumerWidget {
     final remaining = timer.displayedRemaining;
     final progress = timer.targetProgress;
     final displayDuration = remaining ?? timer.displayedElapsed;
+    final decorativeProgress =
+        progress ?? ((timer.displayedElapsed.inSeconds % 3600) / 3600);
+    final subtitle = remaining == null
+        ? '${formatDuration(timer.displayedElapsed)} çalışıldı'
+        : '${formatDuration(timer.displayedElapsed)} çalışıldı';
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -366,27 +546,12 @@ class _ActiveTimerPanel extends ConsumerWidget {
             letterSpacing: 1.8,
           ),
         ),
-        const SizedBox(height: 22),
-        Text(
-          formatDuration(displayDuration, showSeconds: true),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.displayLarge?.copyWith(
-            fontSize: 88,
-            fontWeight: FontWeight.w800,
-            fontFeatures: const <FontFeature>[
-              FontFeature.tabularFigures(),
-            ],
-          ),
+        const SizedBox(height: 20),
+        _StopwatchDial(
+          progress: decorativeProgress,
+          value: formatDuration(displayDuration, showSeconds: true),
+          subtitle: subtitle,
         ),
-        if (progress != null) ...[
-          const SizedBox(height: 20),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(value: progress, minHeight: 12),
-          ),
-          const SizedBox(height: 10),
-          Text('${formatDuration(timer.displayedElapsed)} çalışıldı'),
-        ],
         const SizedBox(height: 34),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -463,6 +628,142 @@ class _ActiveTimerPanel extends ConsumerWidget {
   }
 }
 
+class _StopwatchDial extends StatelessWidget {
+  const _StopwatchDial({
+    required this.progress,
+    required this.value,
+    required this.subtitle,
+  });
+
+  final double progress;
+  final String value;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: 360,
+      height: 360,
+      child: CustomPaint(
+        painter: _StopwatchDialPainter(progress: progress),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                value,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.displayLarge?.copyWith(
+                  fontSize: 58,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF0B4F71),
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(subtitle, style: theme.textTheme.bodyMedium),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StopwatchDialPainter extends CustomPainter {
+  const _StopwatchDialPainter({required this.progress});
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 - 18;
+    final bodyPaint = Paint()..color = const Color(0xFFEAF7FF);
+    final ringPaint = Paint()
+      ..color = const Color(0xFF0B4F71)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 16;
+    final softRingPaint = Paint()
+      ..color = const Color(0xFFBDE0FE)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 34;
+
+    final buttonRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(center.dx, 28), width: 76, height: 42),
+      const Radius.circular(16),
+    );
+    canvas.drawRRect(buttonRect, Paint()..color = const Color(0xFF0B4F71));
+    canvas.drawCircle(center, radius, bodyPaint);
+    canvas.drawCircle(center, radius, softRingPaint);
+    canvas.drawCircle(center, radius, ringPaint);
+
+    final wedgePaint = Paint()
+      ..color = const Color(0xFFFF8A5B).withValues(alpha: 0.78)
+      ..style = PaintingStyle.fill;
+    final sweep = progress.clamp(0.0, 1.0) * math.pi * 2;
+    final wedge = Path()
+      ..moveTo(center.dx, center.dy)
+      ..arcTo(
+        Rect.fromCircle(center: center, radius: radius - 28),
+        -math.pi / 2,
+        sweep,
+        false,
+      )
+      ..close();
+    canvas.drawPath(wedge, wedgePaint);
+    canvas.drawCircle(
+      center,
+      radius - 58,
+      Paint()..color = const Color(0xFFFFFBF5),
+    );
+
+    final tickPaint = Paint()
+      ..color = const Color(0xFF0B4F71)
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 60; i += 1) {
+      final angle = -math.pi / 2 + i * math.pi / 30;
+      final isMajor = i % 5 == 0;
+      final start =
+          center +
+          Offset(math.cos(angle), math.sin(angle)) *
+              (radius - (isMajor ? 40 : 30));
+      final end =
+          center + Offset(math.cos(angle), math.sin(angle)) * (radius - 18);
+      tickPaint.strokeWidth = isMajor ? 4 : 2;
+      tickPaint.color = const Color(
+        0xFF0B4F71,
+      ).withValues(alpha: isMajor ? 0.70 : 0.36);
+      canvas.drawLine(start, end, tickPaint);
+    }
+
+    final bellPaint = Paint()..color = const Color(0xFFFFAFCC);
+    canvas.drawArc(
+      Rect.fromCircle(center: center.translate(-102, -132), radius: 40),
+      math.pi,
+      math.pi,
+      false,
+      bellPaint,
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: center.translate(102, -132), radius: 40),
+      math.pi,
+      math.pi,
+      false,
+      bellPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _StopwatchDialPainter oldDelegate) {
+    return oldDelegate.progress != progress;
+  }
+}
+
 class _FieldLabel extends StatelessWidget {
   const _FieldLabel({required this.label, required this.child});
 
@@ -516,10 +817,7 @@ class _CategoryNameDialogState extends State<_CategoryNameDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Vazgeç'),
         ),
-        FilledButton(
-          onPressed: _save,
-          child: const Text('Ekle'),
-        ),
+        FilledButton(onPressed: _save, child: const Text('Ekle')),
       ],
     );
   }

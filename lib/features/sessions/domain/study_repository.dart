@@ -15,6 +15,10 @@ abstract interface class StudyRepository {
 
   Stream<void> get changes;
 
+  Future<Duration> getDailyGoal();
+
+  Future<void> saveDailyGoal(Duration goal);
+
   Future<void> saveSession(StudySession session);
 
   Future<void> updateSession(StudySession session);

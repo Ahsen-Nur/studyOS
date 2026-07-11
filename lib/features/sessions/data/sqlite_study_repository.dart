@@ -20,6 +20,34 @@ final class SqliteStudyRepository implements StudyRepository {
   Stream<void> get changes => _changes.stream;
 
   @override
+  Future<Duration> getDailyGoal() async {
+    final rows = await _db.query(
+      'app_settings',
+      columns: <String>['int_value'],
+      where: 'key = ?',
+      whereArgs: <Object>['daily_goal_minutes'],
+      limit: 1,
+    );
+    if (rows.isEmpty) return const Duration(hours: 6);
+    final minutes = rows.single['int_value']! as int;
+    return Duration(minutes: minutes.clamp(15, 1440));
+  }
+
+  @override
+  Future<void> saveDailyGoal(Duration goal) async {
+    final minutes = goal.inMinutes.clamp(15, 1440);
+    await _db.insert(
+      'app_settings',
+      <String, Object>{
+        'key': 'daily_goal_minutes',
+        'int_value': minutes,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    _changes.add(null);
+  }
+
+  @override
   Future<List<StudyCategory>> getCategories() async {
     final rows = await _db.query('categories', orderBy: 'name COLLATE NOCASE');
     return rows.map(_categoryFromRow).toList(growable: false);

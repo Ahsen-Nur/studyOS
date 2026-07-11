@@ -10,9 +10,11 @@ final class AppDatabase {
     final databaseDirectory = await getDatabasesPath();
     final database = await openDatabase(
       path.join(databaseDirectory, 'study_os.db'),
-      version: 2,
+      version: 3,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
+        await db.execute('PRAGMA journal_mode = WAL');
+        await db.execute('PRAGMA synchronous = NORMAL');
       },
       onCreate: (db, version) async {
         await db.transaction((txn) async {
@@ -64,6 +66,8 @@ final class AppDatabase {
                 ON DELETE SET NULL
             )
           ''');
+          await _createSettingsTable(txn);
+          await _seedDefaultSettings(txn);
         });
       },
       onUpgrade: (db, oldVersion, newVersion) async {
@@ -82,8 +86,34 @@ final class AppDatabase {
             );
           });
         }
+        if (oldVersion < 3) {
+          await db.transaction((txn) async {
+            await _createSettingsTable(txn);
+            await _seedDefaultSettings(txn);
+          });
+        }
       },
     );
     return AppDatabase._(database);
+  }
+
+  static Future<void> _createSettingsTable(DatabaseExecutor executor) {
+    return executor.execute('''
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        int_value INTEGER NOT NULL
+      )
+    ''');
+  }
+
+  static Future<void> _seedDefaultSettings(DatabaseExecutor executor) {
+    return executor.insert(
+      'app_settings',
+      <String, Object>{
+        'key': 'daily_goal_minutes',
+        'int_value': 360,
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
   }
 }

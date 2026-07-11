@@ -1,10 +1,8 @@
-
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:study_os/app/theme.dart';
 import 'package:study_os/core/time/duration_formatter.dart';
 import 'package:study_os/features/sessions/application/session_providers.dart';
-import 'package:study_os/features/sessions/domain/daily_summary.dart';
 import 'package:study_os/features/sessions/presentation/widgets/session_tile.dart';
 import 'package:study_os/features/timer/application/focus_timer_controller.dart';
 
@@ -28,45 +26,49 @@ class DashboardPage extends ConsumerWidget {
         ),
         data: (value) {
           final liveTotal = value.total + timer.displayedElapsed;
-          return CustomScrollView(
-            slivers: <Widget>[
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 12),
-                sliver: SliverToBoxAdapter(
-                  child: _DashboardHeader(
-                    summary: value,
-                    total: liveTotal,
-                    goal: _dailyGoal,
-                    timerActive: timer.isActive,
-                    onStart: onStart,
+          return Stack(
+            children: <Widget>[
+              const DecorativeBlob(),
+              CustomScrollView(
+                slivers: <Widget>[
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 12),
+                    sliver: SliverToBoxAdapter(
+                      child: _DashboardHeader(
+                        total: liveTotal,
+                        goal: _dailyGoal,
+                        timerActive: timer.isActive,
+                        onStart: onStart,
+                      ),
+                    ),
                   ),
-                ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+                    sliver: SliverToBoxAdapter(
+                      child: Text(
+                        'Bugünkü oturumlar',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                  ),
+                  if (value.sessions.isEmpty)
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _EmptySessions(),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+                      sliver: SliverList.separated(
+                        itemCount: value.sessions.length,
+                        itemBuilder: (context, index) =>
+                            SessionTile(session: value.sessions[index]),
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 10),
+                      ),
+                    ),
+                ],
               ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    'Bugünkü oturumlar',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-              ),
-              if (value.sessions.isEmpty)
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _EmptySessions(),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-                  sliver: SliverList.separated(
-                    itemCount: value.sessions.length,
-                    itemBuilder: (context, index) =>
-                        SessionTile(session: value.sessions[index]),
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 10),
-                  ),
-                ),
             ],
           );
         },
@@ -77,14 +79,12 @@ class DashboardPage extends ConsumerWidget {
 
 class _DashboardHeader extends StatelessWidget {
   const _DashboardHeader({
-    required this.summary,
     required this.total,
     required this.goal,
     required this.timerActive,
     required this.onStart,
   });
 
-  final DailySummary summary;
   final Duration total;
   final Duration goal;
   final bool timerActive;
@@ -100,18 +100,27 @@ class _DashboardHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Merhaba Ahsen', style: theme.textTheme.headlineSmall),
+        Text('Bugünkü çalışma alanın', style: theme.textTheme.headlineSmall),
         const SizedBox(height: 6),
         Text(
-          'Emeğini görünür kıl.',
+          'Emeğini görünür kıl. Küçük oturumlar da birikir.',
           style: theme.textTheme.bodyLarge?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 28),
-        Card(
+        Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: <Color>[Color(0xFFFFFFFF), Color(0xFFFFF1D8)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: const Color(0xFFE8DFD2)),
+            borderRadius: BorderRadius.circular(30),
+          ),
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(26),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:study_os/features/analytics/presentation/analytics_page.dart';
+import 'package:study_os/features/calendar/presentation/calendar_page.dart';
 import 'package:study_os/features/dashboard/presentation/dashboard_page.dart';
 import 'package:study_os/features/sessions/presentation/sessions_page.dart';
 import 'package:study_os/features/timer/application/focus_timer_controller.dart';
@@ -41,6 +43,8 @@ class _AppShellState extends ConsumerState<AppShell>
       DashboardPage(onStart: () => _select(1)),
       const FocusTimerPage(),
       const SessionsPage(),
+      const CalendarPage(),
+      const AnalyticsPage(),
     ];
     final wide = MediaQuery.sizeOf(context).width >= 840;
 
@@ -72,6 +76,16 @@ class _AppShellState extends ConsumerState<AppShell>
                     icon: Icon(Icons.history_outlined),
                     selectedIcon: Icon(Icons.history_rounded),
                     label: Text('Oturumlar'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.calendar_month_outlined),
+                    selectedIcon: Icon(Icons.calendar_month_rounded),
+                    label: Text('Takvim'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.insights_outlined),
+                    selectedIcon: Icon(Icons.insights_rounded),
+                    label: Text('Analizler'),
                   ),
                 ],
               ),
@@ -106,6 +120,16 @@ class _AppShellState extends ConsumerState<AppShell>
             selectedIcon: Icon(Icons.history_rounded),
             label: 'Oturumlar',
           ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month_rounded),
+            label: 'Takvim',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights_rounded),
+            label: 'Analiz',
+          ),
         ],
       ),
     );
@@ -121,7 +145,9 @@ class _BrandMark extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary,
+        gradient: const LinearGradient(
+          colors: <Color>[Color(0xFF7C3AED), Color(0xFFFF8A5B)],
+        ),
         borderRadius: BorderRadius.circular(14),
       ),
       child: const SizedBox(

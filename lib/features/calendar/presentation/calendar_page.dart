@@ -5,13 +5,26 @@ import 'package:study_os/core/time/duration_formatter.dart';
 import 'package:study_os/features/sessions/application/session_providers.dart';
 import 'package:study_os/features/sessions/domain/study_session.dart';
 
-class CalendarPage extends ConsumerWidget {
+class CalendarPage extends ConsumerStatefulWidget {
   const CalendarPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CalendarPage> createState() => _CalendarPageState();
+}
+
+class _CalendarPageState extends ConsumerState<CalendarPage> {
+  late DateTime _visibleMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _visibleMonth = DateTime(now.year, now.month);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final sessions = ref.watch(sessionsProvider);
-    final month = DateTime(DateTime.now().year, DateTime.now().month);
     return SafeArea(
       child: Stack(
         children: <Widget>[
@@ -21,14 +34,15 @@ class CalendarPage extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('Takvim', style: Theme.of(context).textTheme.headlineSmall),
+                Text(
+                  'Takvim',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
                 const SizedBox(height: 6),
                 Text(
-                  'Çalışma günlerini aylık takvim üzerinde takip et.',
+                  'Aylar ve yıllar arasında gezin; çalışma izlerini takvimde gör.',
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
-                const SizedBox(height: 18),
-                const _CalendarSticker(),
                 const SizedBox(height: 18),
                 Expanded(
                   child: sessions.when(
@@ -38,9 +52,14 @@ class CalendarPage extends ConsumerWidget {
                         const Center(child: Text('Takvim yüklenemedi.')),
                     data: (items) {
                       return _CalendarGrid(
-                        month: month,
+                        month: _visibleMonth,
                         totalsByDay: _totalsByDay(items),
                         countsByDay: _countsByDay(items),
+                        onPreviousMonth: () => _shiftMonth(-1),
+                        onNextMonth: () => _shiftMonth(1),
+                        onPreviousYear: () => _shiftMonth(-12),
+                        onNextYear: () => _shiftMonth(12),
+                        onToday: _showCurrentMonth,
                       );
                     },
                   ),
@@ -51,6 +70,17 @@ class CalendarPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  void _shiftMonth(int delta) {
+    setState(() {
+      _visibleMonth = DateTime(_visibleMonth.year, _visibleMonth.month + delta);
+    });
+  }
+
+  void _showCurrentMonth() {
+    final now = DateTime.now();
+    setState(() => _visibleMonth = DateTime(now.year, now.month));
   }
 
   Map<DateTime, Duration> _totalsByDay(List<StudySession> sessions) {
@@ -76,79 +106,26 @@ class CalendarPage extends ConsumerWidget {
   }
 }
 
-class _CalendarSticker extends StatelessWidget {
-  const _CalendarSticker();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFEAF2FF),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0xFFBBD4FF)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: <Widget>[
-            const _StickerIcon(icon: Icons.calendar_month_rounded),
-            const SizedBox(width: 12),
-            const _StickerIcon(icon: Icons.alarm_rounded),
-            const SizedBox(width: 12),
-            const _StickerIcon(icon: Icons.edit_rounded),
-            const SizedBox(width: 18),
-            Expanded(
-              child: Text(
-                'Her dolu gün, küçük bir sticker gibi ayın üzerinde parlasın.',
-                style: theme.textTheme.bodyLarge,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StickerIcon extends StatelessWidget {
-  const _StickerIcon({required this.icon});
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.10),
-            offset: const Offset(0, 8),
-            blurRadius: 18,
-          ),
-        ],
-      ),
-      child: SizedBox(
-        width: 52,
-        height: 52,
-        child: Icon(icon, color: const Color(0xFF2563EB)),
-      ),
-    );
-  }
-}
-
 class _CalendarGrid extends StatelessWidget {
   const _CalendarGrid({
     required this.month,
     required this.totalsByDay,
     required this.countsByDay,
+    required this.onPreviousMonth,
+    required this.onNextMonth,
+    required this.onPreviousYear,
+    required this.onNextYear,
+    required this.onToday,
   });
 
   final DateTime month;
   final Map<DateTime, Duration> totalsByDay;
   final Map<DateTime, int> countsByDay;
+  final VoidCallback onPreviousMonth;
+  final VoidCallback onNextMonth;
+  final VoidCallback onPreviousYear;
+  final VoidCallback onNextYear;
+  final VoidCallback onToday;
 
   @override
   Widget build(BuildContext context) {
@@ -164,18 +141,13 @@ class _CalendarGrid extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                Text(
-                  '${_monthName(month.month)} ${month.year}',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const Spacer(),
-                Text(
-                  'Pzt başlangıçlı',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+            _CalendarToolbar(
+              month: month,
+              onPreviousMonth: onPreviousMonth,
+              onNextMonth: onNextMonth,
+              onPreviousYear: onPreviousYear,
+              onNextYear: onNextYear,
+              onToday: onToday,
             ),
             const SizedBox(height: 18),
             Row(
@@ -229,6 +201,65 @@ class _CalendarGrid extends StatelessWidget {
     'Cmt',
     'Paz',
   ];
+}
+
+class _CalendarToolbar extends StatelessWidget {
+  const _CalendarToolbar({
+    required this.month,
+    required this.onPreviousMonth,
+    required this.onNextMonth,
+    required this.onPreviousYear,
+    required this.onNextYear,
+    required this.onToday,
+  });
+
+  final DateTime month;
+  final VoidCallback onPreviousMonth;
+  final VoidCallback onNextMonth;
+  final VoidCallback onPreviousYear;
+  final VoidCallback onNextYear;
+  final VoidCallback onToday;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        Text(
+          '${_monthName(month.month)} ${month.year}',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(width: 8),
+        IconButton.filledTonal(
+          tooltip: 'Önceki yıl',
+          onPressed: onPreviousYear,
+          icon: const Icon(Icons.keyboard_double_arrow_left_rounded),
+        ),
+        IconButton.filledTonal(
+          tooltip: 'Önceki ay',
+          onPressed: onPreviousMonth,
+          icon: const Icon(Icons.chevron_left_rounded),
+        ),
+        IconButton.filledTonal(
+          tooltip: 'Sonraki ay',
+          onPressed: onNextMonth,
+          icon: const Icon(Icons.chevron_right_rounded),
+        ),
+        IconButton.filledTonal(
+          tooltip: 'Sonraki yıl',
+          onPressed: onNextYear,
+          icon: const Icon(Icons.keyboard_double_arrow_right_rounded),
+        ),
+        TextButton.icon(
+          onPressed: onToday,
+          icon: const Icon(Icons.today_rounded),
+          label: const Text('Bugün'),
+        ),
+      ],
+    );
+  }
 
   String _monthName(int month) {
     const months = <String>[
@@ -273,13 +304,11 @@ class _CalendarCell extends StatelessWidget {
         color: hasWork
             ? const Color(0xFFFFD166)
             : isToday
-                ? const Color(0xFFEDE3FF)
-                : const Color(0xFFFFFBF5),
+            ? const Color(0xFFEDE3FF)
+            : const Color(0xFFFFFBF5),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isToday
-              ? theme.colorScheme.primary
-              : const Color(0xFFE8DFD2),
+          color: isToday ? theme.colorScheme.primary : const Color(0xFFE8DFD2),
           width: isToday ? 2 : 1,
         ),
       ),

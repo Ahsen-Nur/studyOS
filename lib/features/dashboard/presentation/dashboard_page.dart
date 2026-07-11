@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:study_os/app/theme.dart';
 import 'package:study_os/core/time/duration_formatter.dart';
 import 'package:study_os/features/sessions/application/session_providers.dart';
+import 'package:study_os/features/sessions/domain/study_repository.dart';
 import 'package:study_os/features/sessions/presentation/widgets/session_tile.dart';
 import 'package:study_os/features/timer/application/focus_timer_controller.dart';
 
@@ -11,12 +12,11 @@ class DashboardPage extends ConsumerWidget {
 
   final VoidCallback onStart;
 
-  static const _dailyGoal = Duration(hours: 6);
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summary = ref.watch(todaySummaryProvider);
     final timer = ref.watch(focusTimerProvider);
+    final goal = ref.watch(dailyGoalProvider).value ?? const Duration(hours: 6);
 
     return SafeArea(
       child: summary.when(
@@ -28,7 +28,7 @@ class DashboardPage extends ConsumerWidget {
           final liveTotal = value.total + timer.displayedElapsed;
           return Stack(
             children: <Widget>[
-              const DecorativeBlob(),
+              const ScenicStudyBackdrop(),
               CustomScrollView(
                 slivers: <Widget>[
                   SliverPadding(
@@ -36,9 +36,14 @@ class DashboardPage extends ConsumerWidget {
                     sliver: SliverToBoxAdapter(
                       child: _DashboardHeader(
                         total: liveTotal,
-                        goal: _dailyGoal,
+                        goal: goal,
                         timerActive: timer.isActive,
                         onStart: onStart,
+                        onEditGoal: () => _editDailyGoal(
+                          context,
+                          ref,
+                          goal,
+                        ),
                       ),
                     ),
                   ),
@@ -83,12 +88,14 @@ class _DashboardHeader extends StatelessWidget {
     required this.goal,
     required this.timerActive,
     required this.onStart,
+    required this.onEditGoal,
   });
 
   final Duration total;
   final Duration goal;
   final bool timerActive;
   final VoidCallback onStart;
+  final VoidCallback onEditGoal;
 
   @override
   Widget build(BuildContext context) {
@@ -101,14 +108,9 @@ class _DashboardHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text('Bugünkü çalışma alanın', style: theme.textTheme.headlineSmall),
-        const SizedBox(height: 6),
-        Text(
-          'Emeğini görünür kıl. Küçük oturumlar da birikir.',
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 14),
+        const _MotivationNote(),
+        const SizedBox(height: 24),
         Container(
           decoration: BoxDecoration(
             gradient: const LinearGradient(
@@ -124,7 +126,17 @@ class _DashboardHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('BUGÜN', style: theme.textTheme.labelLarge),
+                Row(
+                  children: <Widget>[
+                    Text('BUGÜN', style: theme.textTheme.labelLarge),
+                    const Spacer(),
+                    FilledButton.tonalIcon(
+                      onPressed: onEditGoal,
+                      icon: const Icon(Icons.tune_rounded, size: 18),
+                      label: Text('Hedef: ${formatDuration(goal)}'),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 Text(
                   formatDuration(total, showSeconds: true),
@@ -175,6 +187,124 @@ class _DashboardHeader extends StatelessWidget {
       ],
     );
   }
+}
+
+class _MotivationNote extends StatelessWidget {
+  const _MotivationNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3B0),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: const Color(0xFFE8C65D)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: const Color(0xFF7C3AED).withValues(alpha: 0.08),
+            offset: const Offset(0, 14),
+            blurRadius: 28,
+          ),
+        ],
+      ),
+      child: Stack(
+        children: <Widget>[
+          Positioned(
+            right: 22,
+            top: 16,
+            child: Icon(
+              Icons.star_rounded,
+              color: const Color(0xFFFF8A5B).withValues(alpha: 0.9),
+              size: 34,
+            ),
+          ),
+          Positioned(
+            left: 24,
+            bottom: 14,
+            child: Icon(
+              Icons.local_florist_rounded,
+              color: const Color(0xFF2DAA79).withValues(alpha: 0.9),
+              size: 28,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(28, 24, 72, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Emeğini görünür kıl.',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontSize: 30,
+                    color: const Color(0xFF7C3AED),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Başlamak için mükemmel olman gerekmiyor; bugün attığın küçük adım da kayıt altında.',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: const Color(0xFF31291F),
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _editDailyGoal(
+  BuildContext context,
+  WidgetRef ref,
+  Duration currentGoal,
+) async {
+  final controller = TextEditingController(
+    text: currentGoal.inMinutes.toString(),
+  );
+  final minutes = await showDialog<int>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Günlük hedef'),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText: 'Hedef süresi',
+          suffixText: 'dk',
+          helperText: 'Örn. 120, 240 veya 360',
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Vazgeç'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final parsed = int.tryParse(controller.text.trim());
+            if (parsed == null || parsed < 15) return;
+            Navigator.pop(context, parsed);
+          },
+          child: const Text('Kaydet'),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (minutes == null || !context.mounted) return;
+  await ref
+      .read(studyRepositoryProvider)
+      .saveDailyGoal(Duration(minutes: minutes));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('Günlük hedef ${formatDuration(Duration(minutes: minutes))} oldu.')),
+  );
 }
 
 class _EmptySessions extends StatelessWidget {

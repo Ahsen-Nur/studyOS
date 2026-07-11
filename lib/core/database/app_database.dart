@@ -13,8 +13,6 @@ final class AppDatabase {
       version: 1,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
-        await db.execute('PRAGMA journal_mode = WAL');
-        await db.execute('PRAGMA synchronous = NORMAL');
       },
       onCreate: (db, version) async {
         await db.transaction((txn) async {

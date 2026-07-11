@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui';
+
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -245,25 +245,30 @@ class _FocusTimerPageState extends ConsumerState<FocusTimerPage> {
   }
 
   Future<void> _finish(BuildContext context) async {
-    final focusLevel = await showDialog<int>(
-      context: context,
-      builder: (context) => const _FocusDialog(),
-    );
-    if (focusLevel == null || !mounted) return;
-    final session = await ref
-        .read(focusTimerProvider.notifier)
-        .finish(focusLevel: focusLevel);
-    if (!mounted || session == null) return;
-    _titleController.clear();
-    _noteController.clear();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${formatDuration(session.duration)} çalışma kaydedildi.',
-        ),
+  final focusLevel = await showDialog<int>(
+    context: context,
+    builder: (context) => const _FocusDialog(),
+  );
+
+  if (focusLevel == null || !context.mounted) return;
+
+  final session = await ref
+      .read(focusTimerProvider.notifier)
+      .finish(focusLevel: focusLevel);
+
+  if (session == null || !context.mounted) return;
+
+  _titleController.clear();
+  _noteController.clear();
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        '${formatDuration(session.duration)} çalışma kaydedildi.',
       ),
-    );
-  }
+    ),
+  );
+}
 
   Future<void> _confirmDiscard(BuildContext context) async {
     final approved = await showDialog<bool>(

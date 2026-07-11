@@ -11,3 +11,4 @@ coverage/
 android/.gradle/
 android/local.properties
 macos/Flutter/ephemeral/
+.DS_Store

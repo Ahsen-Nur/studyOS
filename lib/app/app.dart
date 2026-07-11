@@ -11,8 +11,7 @@ class StudyOsApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'StudyOS',
       theme: buildLightTheme(),
-      darkTheme: buildDarkTheme(),
-      themeMode: ThemeMode.system,
+      themeMode: ThemeMode.light,
       home: const AppShell(),
     );
   }

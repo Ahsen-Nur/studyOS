@@ -1,13 +1,15 @@
-
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:study_os/features/sessions/domain/daily_summary.dart';
 import 'package:study_os/features/sessions/domain/study_category.dart';
 import 'package:study_os/features/sessions/domain/study_repository.dart';
 import 'package:study_os/features/sessions/domain/study_session.dart';
 
-final categoriesProvider = FutureProvider<List<StudyCategory>>((ref) {
-  return ref.watch(studyRepositoryProvider).getCategories();
+final categoriesProvider = StreamProvider<List<StudyCategory>>((ref) async* {
+  final repository = ref.watch(studyRepositoryProvider);
+  yield await repository.getCategories();
+  await for (final _ in repository.changes) {
+    yield await repository.getCategories();
+  }
 });
 
 final todaySummaryProvider = StreamProvider<DailySummary>((ref) async* {

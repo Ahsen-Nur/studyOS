@@ -6,6 +6,7 @@ import 'package:study_os/features/sessions/domain/daily_summary.dart';
 import 'package:study_os/features/sessions/domain/study_category.dart';
 import 'package:study_os/features/sessions/domain/study_repository.dart';
 import 'package:study_os/features/sessions/domain/study_session.dart';
+import 'package:uuid/uuid.dart';
 
 final class SqliteStudyRepository implements StudyRepository {
   SqliteStudyRepository(this._database);
@@ -78,19 +79,64 @@ final class SqliteStudyRepository implements StudyRepository {
   Future<void> saveSession(StudySession session) async {
     await _db.insert(
       'study_sessions',
-      <String, Object?>{
-        'id': session.id,
-        'category_id': session.category?.id,
-        'title': session.title.trim(),
-        'note': session.note.trim(),
-        'start_at_ms': session.startedAt.millisecondsSinceEpoch,
-        'end_at_ms': session.endedAt.millisecondsSinceEpoch,
-        'duration_seconds': session.duration.inSeconds,
-        'focus_level': session.focusLevel,
-        'energy_level': session.energyLevel,
-        'created_at_ms': session.createdAt.millisecondsSinceEpoch,
+      _sessionToRow(session),
+      conflictAlgorithm: ConflictAlgorithm.abort,
+    );
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> updateSession(StudySession session) async {
+    await _db.update(
+      'study_sessions',
+      _sessionToRow(session)..remove('id'),
+      where: 'id = ?',
+      whereArgs: <Object>[session.id],
+    );
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> deleteSession(String id) async {
+    await _db.delete(
+      'study_sessions',
+      where: 'id = ?',
+      whereArgs: <Object>[id],
+    );
+    _changes.add(null);
+  }
+
+  @override
+  Future<StudyCategory> createCategory(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(name, 'name', 'Kategori adı boş olamaz.');
+    }
+    final category = StudyCategory(
+      id: const Uuid().v7(),
+      name: trimmed,
+      colorValue: _colorForName(trimmed),
+    );
+    await _db.insert(
+      'categories',
+      <String, Object>{
+        'id': category.id,
+        'name': category.name,
+        'color_value': category.colorValue,
+        'created_at_ms': DateTime.now().millisecondsSinceEpoch,
       },
       conflictAlgorithm: ConflictAlgorithm.abort,
+    );
+    _changes.add(null);
+    return category;
+  }
+
+  @override
+  Future<void> deleteCategory(String id) async {
+    await _db.delete(
+      'categories',
+      where: 'id = ?',
+      whereArgs: <Object>[id],
     );
     _changes.add(null);
   }
@@ -119,6 +165,9 @@ final class SqliteStudyRepository implements StudyRepository {
       accumulated: Duration(
         seconds: row['accumulated_seconds']! as int,
       ),
+      targetDuration: row['target_duration_seconds'] == null
+          ? null
+          : Duration(seconds: row['target_duration_seconds']! as int),
       isRunning: (row['is_running']! as int) == 1,
     );
   }
@@ -135,6 +184,7 @@ final class SqliteStudyRepository implements StudyRepository {
         'started_at_ms': draft.sessionStartedAt.millisecondsSinceEpoch,
         'running_since_ms': draft.runningSince?.millisecondsSinceEpoch,
         'accumulated_seconds': draft.accumulated.inSeconds,
+        'target_duration_seconds': draft.targetDuration?.inSeconds,
         'is_running': draft.isRunning ? 1 : 0,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -174,11 +224,44 @@ final class SqliteStudyRepository implements StudyRepository {
         row['end_at_ms']! as int,
       ),
       duration: Duration(seconds: row['duration_seconds']! as int),
+      targetDuration: row['target_duration_seconds'] == null
+          ? null
+          : Duration(seconds: row['target_duration_seconds']! as int),
       focusLevel: row['focus_level'] as int?,
       energyLevel: row['energy_level'] as int?,
       createdAt: DateTime.fromMillisecondsSinceEpoch(
         row['created_at_ms']! as int,
       ),
     );
+  }
+
+  Map<String, Object?> _sessionToRow(StudySession session) {
+    return <String, Object?>{
+      'id': session.id,
+      'category_id': session.category?.id,
+      'title': session.title.trim(),
+      'note': session.note.trim(),
+      'start_at_ms': session.startedAt.millisecondsSinceEpoch,
+      'end_at_ms': session.endedAt.millisecondsSinceEpoch,
+      'duration_seconds': session.duration.inSeconds,
+      'target_duration_seconds': session.targetDuration?.inSeconds,
+      'focus_level': session.focusLevel,
+      'energy_level': session.energyLevel,
+      'created_at_ms': session.createdAt.millisecondsSinceEpoch,
+    };
+  }
+
+  int _colorForName(String name) {
+    const palette = <int>[
+      0xFF7C3AED,
+      0xFF2563EB,
+      0xFF059669,
+      0xFFF97316,
+      0xFFDB2777,
+      0xFF0891B2,
+      0xFFCA8A04,
+    ];
+    final index = name.runes.fold<int>(0, (sum, rune) => sum + rune);
+    return palette[index % palette.length];
   }
 }

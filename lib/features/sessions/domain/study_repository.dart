@@ -17,6 +17,14 @@ abstract interface class StudyRepository {
 
   Future<void> saveSession(StudySession session);
 
+  Future<void> updateSession(StudySession session);
+
+  Future<void> deleteSession(String id);
+
+  Future<StudyCategory> createCategory(String name);
+
+  Future<void> deleteCategory(String id);
+
   Future<SessionDraft?> getActiveDraft();
 
   Future<void> saveActiveDraft(SessionDraft draft);

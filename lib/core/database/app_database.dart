@@ -10,9 +10,11 @@ final class AppDatabase {
     final databaseDirectory = await getDatabasesPath();
     final database = await openDatabase(
       path.join(databaseDirectory, 'study_os.db'),
-      version: 1,
+      version: 2,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
+        await db.execute('PRAGMA journal_mode = WAL');
+        await db.execute('PRAGMA synchronous = NORMAL');
       },
       onCreate: (db, version) async {
         await db.transaction((txn) async {
@@ -33,6 +35,7 @@ final class AppDatabase {
               start_at_ms INTEGER NOT NULL,
               end_at_ms INTEGER NOT NULL,
               duration_seconds INTEGER NOT NULL CHECK(duration_seconds >= 0),
+              target_duration_seconds INTEGER,
               focus_level INTEGER,
               energy_level INTEGER,
               created_at_ms INTEGER NOT NULL,
@@ -57,28 +60,30 @@ final class AppDatabase {
               started_at_ms INTEGER NOT NULL,
               running_since_ms INTEGER,
               accumulated_seconds INTEGER NOT NULL,
+              target_duration_seconds INTEGER,
               is_running INTEGER NOT NULL,
               FOREIGN KEY(category_id) REFERENCES categories(id)
                 ON DELETE SET NULL
             )
           ''');
-
-          final now = DateTime.now().millisecondsSinceEpoch;
-          final seedCategories = <(String, String, int)>[
-            ('system', 'Sistem Programlama', 0xFF3478F6),
-            ('compiler', 'Compiler', 0xFF7C5CFC),
-            ('python', 'Python', 0xFFF2B84B),
-            ('esp32', 'ESP32', 0xFF2DAA79),
-          ];
-          for (final category in seedCategories) {
-            await txn.insert('categories', <String, Object>{
-              'id': category.$1,
-              'name': category.$2,
-              'color_value': category.$3,
-              'created_at_ms': now,
-            });
-          }
         });
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.transaction((txn) async {
+            await txn.execute(
+              'ALTER TABLE study_sessions ADD COLUMN target_duration_seconds INTEGER',
+            );
+            await txn.execute(
+              'ALTER TABLE active_session ADD COLUMN target_duration_seconds INTEGER',
+            );
+            await txn.delete(
+              'categories',
+              where: 'id IN (?, ?, ?, ?)',
+              whereArgs: <Object>['system', 'compiler', 'python', 'esp32'],
+            );
+          });
+        }
       },
     );
     return AppDatabase._(database);

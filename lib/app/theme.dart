@@ -188,3 +188,113 @@ class _Blob extends StatelessWidget {
     );
   }
 }
+
+class ScenicStudyBackdrop extends StatelessWidget {
+  const ScenicStudyBackdrop({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Positioned.fill(
+      child: IgnorePointer(
+        child: CustomPaint(painter: _ScenicStudyPainter()),
+      ),
+    );
+  }
+}
+
+class _ScenicStudyPainter extends CustomPainter {
+  const _ScenicStudyPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sky = Paint()
+      ..shader = const LinearGradient(
+        colors: <Color>[Color(0xFFFFF7E8), Color(0xFFFBE8F0)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, sky);
+
+    final sun = Paint()..color = const Color(0xFFFFD166).withValues(alpha: 0.34);
+    canvas.drawCircle(Offset(size.width * 0.93, size.height * 0.07), 150, sun);
+
+    final pinkCloud = Paint()
+      ..color = const Color(0xFFFFAFCC).withValues(alpha: 0.18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 18
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 4; i += 1) {
+      final path = Path()
+        ..moveTo(size.width * (0.18 + i * 0.08), size.height * 0.18)
+        ..cubicTo(
+          size.width * (0.25 + i * 0.08),
+          size.height * 0.10,
+          size.width * (0.34 + i * 0.08),
+          size.height * 0.25,
+          size.width * (0.42 + i * 0.08),
+          size.height * 0.16,
+        );
+      canvas.drawPath(path, pinkCloud);
+    }
+
+    final farHill = Paint()..color = const Color(0xFFCDB4DB).withValues(alpha: 0.32);
+    final farPath = Path()
+      ..moveTo(0, size.height * 0.78)
+      ..cubicTo(
+        size.width * 0.20,
+        size.height * 0.64,
+        size.width * 0.40,
+        size.height * 0.86,
+        size.width * 0.58,
+        size.height * 0.70,
+      )
+      ..cubicTo(
+        size.width * 0.76,
+        size.height * 0.55,
+        size.width * 0.86,
+        size.height * 0.82,
+        size.width,
+        size.height * 0.67,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(farPath, farHill);
+
+    final nearHill = Paint()..color = const Color(0xFFB7E4C7).withValues(alpha: 0.46);
+    final nearPath = Path()
+      ..moveTo(0, size.height * 0.86)
+      ..cubicTo(
+        size.width * 0.25,
+        size.height * 0.76,
+        size.width * 0.42,
+        size.height * 0.92,
+        size.width * 0.64,
+        size.height * 0.80,
+      )
+      ..cubicTo(
+        size.width * 0.82,
+        size.height * 0.70,
+        size.width * 0.92,
+        size.height * 0.91,
+        size.width,
+        size.height * 0.82,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(nearPath, nearHill);
+
+    final grass = Paint()
+      ..color = const Color(0xFF2DAA79).withValues(alpha: 0.22)
+      ..strokeWidth = 2;
+    for (var i = 0; i < 44; i += 1) {
+      final x = size.width * i / 43;
+      final base = size.height * (0.91 + (i % 4) * 0.01);
+      canvas.drawLine(Offset(x, size.height), Offset(x + 18, base), grass);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

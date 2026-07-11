@@ -38,6 +38,7 @@ final class FocusTimerController extends Notifier<FocusTimerState> {
       sessionStartedAt: draft.sessionStartedAt,
       runningSince: draft.runningSince,
       categoryId: draft.categoryId,
+      targetDuration: draft.targetDuration,
       title: draft.title,
       note: draft.note,
     );
@@ -46,6 +47,7 @@ final class FocusTimerController extends Notifier<FocusTimerState> {
 
   Future<void> start({
     String? categoryId,
+    Duration? targetDuration,
     String title = '',
   }) async {
     if (state.isActive) return;
@@ -57,6 +59,7 @@ final class FocusTimerController extends Notifier<FocusTimerState> {
       sessionStartedAt: now,
       runningSince: now,
       categoryId: categoryId ?? state.categoryId,
+      targetDuration: targetDuration,
       title: title,
     );
     _startTicker();
@@ -110,6 +113,7 @@ final class FocusTimerController extends Notifier<FocusTimerState> {
       duration: elapsed,
       focusLevel: focusLevel,
       energyLevel: energyLevel,
+      targetDuration: state.targetDuration,
       createdAt: now,
     );
 
@@ -134,6 +138,7 @@ final class FocusTimerController extends Notifier<FocusTimerState> {
       sessionStartedAt: state.sessionStartedAt,
       runningSince: state.runningSince,
       categoryId: categoryId,
+      targetDuration: state.targetDuration,
       title: state.title,
       note: state.note,
     );
@@ -183,6 +188,7 @@ final class FocusTimerController extends Notifier<FocusTimerState> {
         sessionStartedAt: state.sessionStartedAt ?? clock.now(),
         runningSince: state.runningSince,
         accumulated: state.accumulated,
+        targetDuration: state.targetDuration,
         isRunning: state.isRunning,
       ),
     );

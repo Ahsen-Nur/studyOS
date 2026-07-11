@@ -11,6 +11,7 @@ final class FocusTimerState {
     this.sessionStartedAt,
     this.runningSince,
     this.categoryId,
+    this.targetDuration,
     this.title = '',
     this.note = '',
   });
@@ -22,6 +23,7 @@ final class FocusTimerState {
         sessionStartedAt = null,
         runningSince = null,
         categoryId = null,
+        targetDuration = null,
         title = '',
         note = '';
 
@@ -31,6 +33,7 @@ final class FocusTimerState {
   final DateTime? sessionStartedAt;
   final DateTime? runningSince;
   final String? categoryId;
+  final Duration? targetDuration;
   final String title;
   final String note;
 
@@ -46,6 +49,21 @@ final class FocusTimerState {
 
   Duration get displayedElapsed => elapsedAt(displayedAt ?? DateTime.now());
 
+  Duration? get displayedRemaining {
+    final target = targetDuration;
+    if (target == null) return null;
+    final remaining = target - displayedElapsed;
+    return remaining.isNegative ? Duration.zero : remaining;
+  }
+
+  double? get targetProgress {
+    final target = targetDuration;
+    if (target == null || target.inSeconds <= 0) return null;
+    return (displayedElapsed.inSeconds / target.inSeconds)
+        .clamp(0.0, 1.0)
+        .toDouble();
+  }
+
   FocusTimerState copyWith({
     FocusTimerStatus? status,
     Duration? accumulated,
@@ -53,9 +71,11 @@ final class FocusTimerState {
     DateTime? sessionStartedAt,
     DateTime? runningSince,
     String? categoryId,
+    Duration? targetDuration,
     String? title,
     String? note,
     bool clearRunningSince = false,
+    bool clearTargetDuration = false,
   }) {
     return FocusTimerState(
       status: status ?? this.status,
@@ -65,6 +85,8 @@ final class FocusTimerState {
       runningSince:
           clearRunningSince ? null : runningSince ?? this.runningSince,
       categoryId: categoryId ?? this.categoryId,
+      targetDuration:
+          clearTargetDuration ? null : targetDuration ?? this.targetDuration,
       title: title ?? this.title,
       note: note ?? this.note,
     );

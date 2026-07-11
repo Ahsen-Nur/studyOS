@@ -17,6 +17,7 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell>
     with WidgetsBindingObserver {
   int _selectedIndex = 0;
+  bool _railExpanded = true;
 
   @override
   void initState() {
@@ -54,12 +55,17 @@ class _AppShellState extends ConsumerState<AppShell>
           children: <Widget>[
             SafeArea(
               child: NavigationRail(
-                extended: MediaQuery.sizeOf(context).width >= 1080,
+                extended: _railExpanded,
                 selectedIndex: _selectedIndex,
                 onDestinationSelected: _select,
-                leading: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
-                  child: _BrandMark(),
+                leading: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: _RailHeader(
+                    expanded: _railExpanded,
+                    onToggle: () {
+                      setState(() => _railExpanded = !_railExpanded);
+                    },
+                  ),
                 ),
                 destinations: const <NavigationRailDestination>[
                   NavigationRailDestination(
@@ -136,6 +142,47 @@ class _AppShellState extends ConsumerState<AppShell>
   }
 
   void _select(int index) => setState(() => _selectedIndex = index);
+}
+
+class _RailHeader extends StatelessWidget {
+  const _RailHeader({required this.expanded, required this.onToggle});
+
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!expanded) {
+      return Column(
+        children: <Widget>[
+          const _BrandMark(),
+          const SizedBox(height: 16),
+          IconButton(
+            tooltip: 'Menüyü aç',
+            onPressed: onToggle,
+            icon: const Icon(Icons.menu_open_rounded),
+          ),
+        ],
+      );
+    }
+    return SizedBox(
+      width: 210,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          const _BrandMark(),
+          const SizedBox(width: 12),
+          Text('studyOS', style: Theme.of(context).textTheme.titleMedium),
+          const Spacer(),
+          IconButton(
+            tooltip: 'Menüyü daralt',
+            onPressed: onToggle,
+            icon: const Icon(Icons.keyboard_double_arrow_left_rounded),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _BrandMark extends StatelessWidget {
